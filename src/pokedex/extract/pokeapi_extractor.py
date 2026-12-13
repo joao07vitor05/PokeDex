@@ -75,7 +75,36 @@ class PokeAPIExtractor:
             endpoint = page["next"]
             params = None
 
+    def extract_pokemon_encounters(self) -> Iterator[dict[str, Any]]:
+        endpoint = "pokemon"
+        params = {"limit": self.limit, "offset": 0}
+
+        while endpoint:
+            page = self.client.get_json(endpoint, params=params)
+
+            for pokemon in page["results"]:
+                pokemon_id = pokemon["url"].rstrip("/").rsplit("/", 1)[-1]
+
+                encounters_endpoint = f"pokemon/{pokemon_id}/encounters"
+
+                request_url = self._build_request_url(encounters_endpoint)
+
+                encounters = self.client.get_json(encounters_endpoint)
+
+                yield {
+                    "resource": "pokemon-encounters",
+                    "resource_id": pokemon_id,
+                    "response_kind": "detail",
+                    "request_url": request_url,
+                    "payload": encounters,
+                }
+
+            endpoint = page["next"]
+            params = None
+
     def extract_all(self) -> Iterator[dict[str, Any]]:
         for resource_name, resource_config in POKEAPI_RESOURCES.items():
             if resource_config["enabled"]:
                 yield from self.extract_resource(resource_name)
+
+        yield from self.extract_pokemon_encounters()
